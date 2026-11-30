@@ -127,7 +127,9 @@
     {% for interface in all_interfaces_changed %}
     if ! nmcli connection up {{ interface }}; then
       echo \"Failed to bring up interface {{ interface }}\";
+      {% if interfaces_bounce_ignore_errors | bool %}
       returncode=1
+      {% endif %}
     fi;
     {% endfor %}
 
@@ -137,6 +139,8 @@
       {% for interface in all_interfaces_changed %}
       if [[ '{{ interface }}' == *dummy* ]]; then
         allowed_states='UNKNOWN|UP'
+      elif [[ '{{ interface }}' == 'lo' ]]; then
+        allowed_states='UNKNOWN'
       else
         allowed_states='UP'
       fi
@@ -145,7 +149,9 @@
         all_connected=false
         if [ $i -eq 20 ]; then
           echo 'Interface {{ interface }} failed to become active and have a connected carrier';
+          {% if interfaces_bounce_ignore_errors | bool %}
           returncode=1
+          {% endif %}
         fi
       fi;
       {% endfor %}
@@ -189,6 +195,17 @@
     name: NetworkManager
     state: restarted
 
+# The Reload handler is intentionally placed after Restart so that we do not
+# attempt to reload configuration when a full restart is required. In that
+# scenario, this handler becomes a no-op as the Restart handler will have
+# already applied the changes. If no restart is required, then we can perform
+# a less disruptive reload only.
+- name: Reload NetworkManager
+  become: true
+  service:
+    name: NetworkManager
+    state: reloaded
+
 - name: Bounce network devices
   become: true
   command: >
@@ -201,7 +218,9 @@
     {% for interface in all_interfaces_changed %}
     if ! ifup {% if ansible_facts.os_family == 'Debian' %}--allow auto {% endif %}{{ interface }}; then
       echo \"Failed to bring up interface {{ interface }}\";
+      {% if interfaces_bounce_ignore_errors | bool %}
       returncode=1
+      {% endif %}
     fi;
     {% endfor %}
 

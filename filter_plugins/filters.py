@@ -58,7 +58,7 @@ def _interface_check(context, interface, interface_type=None):
     # secondary IP addresses on another interface.
     if ':' not in device:
         # State
-        if not fact.get("active"):
+        if not fact.get("active") and not bool(interface.get("ignore_status_check")):
             return _fail("Interface %s is not active" % device)
 
         # Type
@@ -76,12 +76,13 @@ def _interface_check(context, interface, interface_type=None):
             if not fact_address:
                 if not secondaries:
                     return _fail("Interface %s has no IPv4 address" % device)
-                else:
-                    for address_dict in secondaries:
-                        if interface['address'] == address_dict['address']:
-                            fact['ipv4'] = address_dict
-                            fact_address = address_dict['address']
-                            break
+
+            if secondaries:
+                for address_dict in secondaries:
+                    if interface['address'] == address_dict['address']:
+                        fact['ipv4'] = address_dict
+                        fact_address = address_dict['address']
+
             if fact_address != interface["address"]:
                 return _fail("Interface %s has incorrect IPv4 address" % device)
 
@@ -113,13 +114,13 @@ def _interface_check(context, interface, interface_type=None):
         # IP address
         if len(fact_address) == 0:
             return _fail("Interface %s has no IPv6 address" % device)
-        
+
         for item in fact_address:
             if item["address"] == interface["ip6"]["address"] and item["prefix"] == str(interface["ip6"]["prefix"]):
                 break
         else:
             return _fail("Interface %s has incorrect IPv6 address" % device)
-        
+
         # Gateway
         if interface["ip6"].get("gateway"):
             fact_gateway = context["ansible_facts"].get("default_ipv6", {}).get("gateway")
@@ -145,8 +146,10 @@ def ether_check(context, interface):
     :param interface: An item in interfaces_ether_interfaces.
     :returns: A dict containing 'diff' and 'reason' items.
     """
-    if interface.get('type') == 'ipoib':
+    if interface.get('type') in ('ipoib', 'infiniband'):
         result = _interface_check(context, interface, "infiniband")
+    elif interface.get('type') == 'loopback':
+        result = _interface_check(context, interface, "loopback")
     else:
         result = _interface_check(context, interface, "ether")
     return result

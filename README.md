@@ -42,6 +42,14 @@ interfaces_setup_gather_subset: "{{ omit }}"
 # An option to merge all configurations setup with merge: true
 # in the global interfaces file (Debian-Family only)
 interfaces_merge: false
+
+# An option that does not fail interfaces bounce action when an
+# error has occured - useful when you assume one of the interfaces
+# to not have proper state.
+interfaces_bounce_ignore_errors: false
+
+# Creates configuration files in `/etc/NetworkManager/conf.d`
+interfaces_networkmanager_configs: {}
 ```
 
 Note: The values for the list are listed in the examples below.
@@ -335,9 +343,9 @@ which should be a list.
                - metric 400
 ```
 
-12) Configure an IPoIB (infiniband) interface
+12) Configure an IPoIB / Infiniband interface
 
-Configuring an IPoIB interface is possible using `type: ipoib` when defining the interface.
+Configuring an Infiniband interface is possible using `type: infiniband` when defining the interface. `type: ipoib` is still accepted as an alias.
 
 **WARNING: You can configure the ip address and routes for an IPoIB interface but other functionalities like vlans are not supported in infiniband networks**
 
@@ -355,7 +363,7 @@ Configuring an IPoIB interface is possible using `type: ipoib` when defining the
           bootproto: static
           address: 10.10.1.10
           netmask: 255.255.255.0
-          type: ipoib
+          type: infiniband
 ```
 
 13) Configure ethtool options (RedHat-family only)
@@ -446,7 +454,8 @@ bouncing network interfaces before they are active. This can be done by setting
 ```
 
 18) Routes and rules can be a mix of strings and hashes (a.k.a. dict, mapping, associative array, etc.) allowing
-    the role to handle rules and routes outside the expected formats.
+    the role to handle rules and routes outside the expected formats. These can also be applied to loopback devices in
+    distributions using Network Manager's new `nmconnect` configuration files (e.g. RHEL8 & RHEL9).
 
     The example below configures an interface, to act as a second interface so that any traffic that hits it is returned via the same interface. In addition internal traffic is marked so it can be picked up by some other service (like HAproxy).
 
@@ -469,12 +478,40 @@ interfaces_ether_interfaces:
           network: 0.0.0.0
           netmask: 0.0.0.0
           gateway: 10.10.10.254
-        - "local 0.0.0.0/0 dev lo table marktable"
       rules:
         - from: 10.10.10.1
           table: frontend
         - "fwmark 1 lookup marktable"
+    - device: lo
+      type: loopback
+      # Setting bootproto to dhcp is required to set `method=auto` in the nmconnect file
+      # This replicates `ip route add local 0.0.0.0/0 dev lo table 100"`
+      bootproto: dhcp
+      route:
+        - table: marktable
+          device: lo
+          network: 0.0.0.0
+          netmask: 0
+          options:
+            - type: local
 ```
+
+19) Some network configurations may require changing how Network Manager behaves and this can be done using the `interfaces_networkmanager_configs` variable to define the `.ini` style files that are expected in `/etc/NetworkManager/conf.d`. This variable does no validation or checking and will create the files as specified.
+
+```yaml
+interfaces_networkmanager_configs:
+  90-dns-none.conf:
+    main:
+      dns: 'none'
+```
+
+Will create the file `/etc/networkmanager/conf.d/90-dns-none.conf` with the content:
+
+```ini
+[main]
+dns=none
+```
+Which will block Network Manager from updating `/etc/resolv.conf` as per [Redhat Documentation on disabling DNS processing for Network Manager](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/8/html/configuring_and_managing_networking/manually-configuring-the-etc-resolv-conf-file_configuring-and-managing-networking)
 
 Example Playbook
 ----------------

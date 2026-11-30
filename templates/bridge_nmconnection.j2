@@ -8,6 +8,7 @@ interface-name={{ item.device }}
 zone={{ item.zone }}
 {% endif %}
 
+{# note that a bridge interface is virtually ethernet even if it's ports are not #}
 {% if item.mtu is defined %}
 [ethernet]
 mtu={{ item.mtu }}
@@ -25,7 +26,7 @@ method=auto
 {% elif item.bootproto == 'static' and item.address is defined and item.address | length %}
 method=manual
 {%   if item.netmask is defined %}
-address1={{ (item.address ~'/'~ item.netmask) | ipaddr('host/prefix') }}
+address1={{ (item.address ~'/'~ item.netmask) | ansible.utils.ipaddr('host/prefix') }}
 {%   endif %}
 {%   if item.extra_addresses is defined %}
 {%   for address in item.extra_addresses %}
@@ -35,6 +36,9 @@ address{{ loop.index + 1 }}={{ address["addr"] | ipaddr('host/prefix') }}
 {%   if item.gateway is defined and item.gateway | length %}
 gateway={{ item.gateway }}
 {%   endif %}
+{% if item.defroute is defined and not item.defroute%}
+never-default=true
+{% endif %}
 {% else %}
 method=disabled
 {% endif %}
@@ -55,9 +59,9 @@ method=disabled
 {%     endif %}
 {%   endfor %}
 {%   if 'gateway' in route %}
-{%     set route_string = (route.network ~'/'~ route.netmask) | ipaddr('network/prefix') ~ ',' ~ route.gateway %}
+{%     set route_string = (route.network ~'/'~ route.netmask) | ansible.utils.ipaddr('network/prefix') ~ ',' ~ route.gateway %}
 {%   else %}
-{%     set route_string = (route.network ~'/'~ route.netmask) | ipaddr('network/prefix') %}
+{%     set route_string = (route.network ~'/'~ route.netmask) | ansible.utils.ipaddr('network/prefix') %}
 {%   endif %}
 route{{ loop.index }}={{ route_string }}
 {%   if 'table' in route %}
@@ -84,24 +88,38 @@ routing-rule{{ loop.index }}=priority {{ 32765 - loop.index0 }} {{ rule }}
 {%   endif %}
 {% endfor %}
 {% if item.dnsnameservers is defined %}
-dns={{ item.dnsnameservers | join(',') }}
+{% if item.dnsnameservers is not string %}
+dns={{ item.dnsnameservers | join(';') }};
+{% else %}
+dns={{ item.dnsnameservers }}
+{% endif %}
+{% endif %}
+{% if item.dnssearch is defined %}
+{% if item.dnssearch is not string %}
+dns-search={{ item.dnssearch | join(';') }};
+{% else %}
+dns-search={{ item.dnssearch }}
+{% endif %}
 {% endif %}
 
 [ipv6]
 {% if item.ip6 is defined %}
 method={{ (item.bootproto == 'static') | ternary('manual', 'auto') }}
 {%   if item.ip6.address is defined and item.ip6.netmask is defined %}
-address1={{ (item.ip6.address ~'/'~ item.ip6.netmask) | ipaddr('host/prefix') }}
+address1={{ (item.ip6.address ~'/'~ item.ip6.netmask) | ansible.utils.ipaddr('host/prefix') }}
 {%   endif %}
 {%   if item.ip6.gateway is defined %}
 gateway={{ item.ip6.gateway }}
 {%   endif %}
 {%   for route in item.ip6.route | default([]) %}
 {%     if 'gateway' in route %}
-route{{ loop.index }}={{ (route.network ~'/'~ route.netmask) | ipaddr('network/prefix') }},{{ route.gateway }}
+route{{ loop.index }}={{ (route.network ~'/'~ route.netmask) | ansible.utils.ipaddr('network/prefix') }},{{ route.gateway }}
 {%     endif %}
 {#     TODO: dev, table, options #}
 {%   endfor %}
+{% if item.defroute is defined and not item.defroute%}
+never-default=true
+{% endif %}
 {% else %}
 method=disabled
 {% endif %}
