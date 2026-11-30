@@ -30,7 +30,7 @@ address1={{ (item.address ~'/'~ item.netmask) | ansible.utils.ipaddr('host/prefi
 {%   endif %}
 {%   if item.extra_addresses is defined %}
 {%   for address in item.extra_addresses %}
-address{{ loop.index + 1 }}={{ address["addr"] | ansible.utils.ipaddr('host/prefix') }}
+address{{ loop.index + 1 }}={{ (address["addr"] ~'/'~ address["netmask"]) | ansible.utils.ipaddr('host/prefix') }}
 {%   endfor %}
 {%   endif %}
 {%   if item.gateway is defined and item.gateway | length %}
