@@ -105,7 +105,7 @@ def _interface_check(context, interface, interface_type=None):
 
         if interface.get("extra_addresses"):
             for address in interface["extra_addresses"]:
-                if address["addr"] != fact_address and address["addr"] not in secondaries:
+                if address["address"] != fact_address and address["address"] not in secondaries:
                     return _fail("Interface %s is missing IPv4 address %s" % (device, address["addr"]))
     
     # Static IPv6 address
