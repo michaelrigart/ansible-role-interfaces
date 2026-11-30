@@ -217,7 +217,29 @@ configures an IP route on the interface for the `myroutetable` routing table.
                 gateway: fd49:f9f5:ccb4:2acd::ac18:1001
 ```
 
-8) All the above examples show how to configure a single host, The below
+8) Configure a bridge with multiple IPv4 addresses. Ethernet and bond devices can use extra_addresses too.
+
+```yaml
+- hosts: myhost
+  roles:
+    - role: MichaelRigart.interfaces
+      interfaces_bridge_interfaces:
+       -  device: br1
+          type: bridge
+          address: 192.168.1.150
+          netmask: 255.255.255.0
+          extra_addresses:
+            - address: 10.0.1.23
+              netmask: 255.255.255.0
+            - address: 10.0.0.4
+              netmask: 255.255.255.0
+          bootproto: static
+          stp: "on"
+          mtu: 1500
+          ports: [eth1, eth2]
+```
+
+9) All the above examples show how to configure a single host, The below
 example shows how to define your network configurations for all your machines.
 
 Assume your host inventory is as follows:

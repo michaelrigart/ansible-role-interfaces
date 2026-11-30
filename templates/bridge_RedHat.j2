@@ -12,7 +12,7 @@ BOOTPROTO=none
 IPADDR={{ item.address }}
 {%   if item.extra_addresses is defined %}
 {%   for address in item.extra_addresses %}
-IPADDR{{ loop.index }}={{ address["ip"] }}
+IPADDR{{ loop.index }}={{ address["address"] }}
 {%   endfor %}
 {%   endif %}
 {% endif %}

@@ -71,6 +71,23 @@ def _interface_check(context, interface, interface_type=None):
     if interface.get("bootproto") == "static" and interface.get("address"):
         fact_address = fact.get("ipv4", {}).get("address")
         secondaries = fact.get("ipv4_secondaries", None)
+
+        if interface.get("extra_addresses"):
+            for interface_address in interface["extra_addresses"]:
+                address_found = False
+                if interface_address["address"] != fact_address:
+                    if secondaries:
+                        for address_dict in secondaries:
+                            if address_dict["address"] == interface_address["address"]:
+                                address_found = True
+                                break
+                    else:
+                        return _fail("Interface %s is missing IPv4 address %s" % (device, interface_address["address"]))
+                else:
+                    address_found = True
+                if not address_found:
+                    return _fail("Interface %s is missing IPv4 address %s" % (device, interface_address["address"]))
+
         if interface["address"] != "0.0.0.0":
             # IP address
             if not fact_address:
@@ -93,7 +110,8 @@ def _interface_check(context, interface, interface_type=None):
 
             # Gateway
             if interface.get("gateway"):
-                fact_gateway = context["ansible_facts"].get("default_ipv4", {}).get("gateway")
+                fact_gateway = context["ansible_facts"].get(
+                    "default_ipv4", {}).get("gateway")
                 if not fact_gateway:
                     return _fail("Default IPv4 gateway is missing")
                 if interface["gateway"] != fact_gateway:
@@ -103,11 +121,6 @@ def _interface_check(context, interface, interface_type=None):
             return _fail("Interface %s has an IPv4 address but none was "
                          "requested" % device)
 
-        if interface.get("extra_addresses"):
-            for address in interface["extra_addresses"]:
-                if address["addr"] != fact_address and address["addr"] not in secondaries:
-                    return _fail("Interface %s is missing IPv4 address %s" % (device, address["addr"]))
-    
     # Static IPv6 address
     if interface.get("bootproto") == "static" and interface.get("ip6"):
         fact_address = fact.get("ipv6", [])
@@ -123,7 +136,8 @@ def _interface_check(context, interface, interface_type=None):
 
         # Gateway
         if interface["ip6"].get("gateway"):
-            fact_gateway = context["ansible_facts"].get("default_ipv6", {}).get("gateway")
+            fact_gateway = context["ansible_facts"].get(
+                "default_ipv6", {}).get("gateway")
             if not fact_gateway:
                 return _fail("Default IPv6 gateway is missing")
             if interface["ip6"]["gateway"] != fact_gateway:

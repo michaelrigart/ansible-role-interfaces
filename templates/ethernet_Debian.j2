@@ -130,7 +130,7 @@ down ip -6 route del {{ route }}
 
 {% if item.extra_addresses is defined %}
 {% for address in item.extra_addresses %}
-up ip addr add {{ address["addr"] }} dev {{ item.device }}
-down ip addr del {{ address["addr"] }} dev {{ item.device }}
+up ip addr add {{ (address["address"] ~'/'~ address["netmask"]) | ansible.utils.ipaddr('host/prefix') }} dev {{ item.device }}
+down ip addr del {{ (address["address"] ~'/'~ address["netmask"]) | ansible.utils.ipaddr('host/prefix') }} dev {{ item.device }}
 {% endfor %}
 {% endif %}
