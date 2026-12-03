@@ -127,3 +127,10 @@ up ip -6 route add {{ route }}
 down ip -6 route del {{ route }}
 {% endfor %}
 {% endif %}
+
+{% if item.extra_addresses is defined %}
+{% for address in item.extra_addresses %}
+up ip addr add {{ address["addr"] }} dev {{ item.device }}
+down ip addr del {{ address["addr"] }} dev {{ item.device }}
+{% endfor %}
+{% endif %}
