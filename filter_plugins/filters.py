@@ -188,8 +188,7 @@ def _interface_check(context, interface, interface_type=None):
 
             # Gateway
             if interface.get("gateway"):
-                fact_gateway = context["ansible_facts"].get(
-                    "default_ipv4", {}).get("gateway")
+                fact_gateway = context["ansible_facts"].get("default_ipv4", {}).get("gateway")
                 if not fact_gateway:
                     return _fail("Default IPv4 gateway is missing")
                 if interface["gateway"] != fact_gateway:
@@ -214,8 +213,7 @@ def _interface_check(context, interface, interface_type=None):
 
         # Gateway
         if interface["ip6"].get("gateway"):
-            fact_gateway = context["ansible_facts"].get(
-                "default_ipv6", {}).get("gateway")
+            fact_gateway = context["ansible_facts"].get("default_ipv6", {}).get("gateway")
             if not fact_gateway:
                 return _fail("Default IPv6 gateway is missing")
             if interface["ip6"]["gateway"] != fact_gateway:
