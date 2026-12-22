@@ -58,6 +58,14 @@ interfaces_ifupdown_package: ifupdown
 
 Note: The values for the list are listed in the examples below.
 
+Note: On Debian-family hosts, `dnsnameservers` and `dnssearch` are applied by
+the `resolvconf` package, which the role installs. Where the separate
+`systemd-resolved` package is installed and enabled, as on Debian 12 and later
+cloud images, the role keeps it instead, because `resolvconf` conflicts with
+it, and installs an ifupdown hook that passes these settings to
+`systemd-resolved` for the interface. Hosts where an older version of the role
+already replaced `systemd-resolved` with `resolvconf` are left as they are.
+
 1) Configure eth1 and eth2 on a host with a static IP and a dhcp IP. Also
 define static routes and a gateway.
 

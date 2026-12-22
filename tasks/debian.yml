@@ -1,7 +1,32 @@
 ---
+# resolvconf provides the ifupdown hook that applies dns-nameservers and
+# dns-search. On Debian 12 and later, and recent Ubuntu releases,
+# systemd-resolved is a separate package that conflicts with resolvconf, so
+# installing resolvconf would remove systemd-resolved and leave the host
+# without a working resolver.
+# Where systemd-resolved is installed and enabled, keep it, and install an
+# ifupdown hook that passes the DNS settings to it instead.
+- name: Debian | Check whether systemd-resolved is installed and enabled
+  shell: |
+    case "$(dpkg-query -W -f='${db:Status-Status}' systemd-resolved 2>/dev/null)" in
+      ''|not-installed|config-files) echo no; exit 0 ;;
+    esac
+    case "$(systemctl is-enabled systemd-resolved 2>/dev/null)" in
+      ''|disabled|masked|masked-runtime|not-found) echo no ;;
+      *) echo yes ;;
+    esac
+  register: interfaces_systemd_resolved_status
+  changed_when: false
+  check_mode: false
+  # Always run: without it the package task would install resolvconf and so
+  # remove systemd-resolved.
+  tags: always
+
 - name: Debian | install current/latest network packages versions
   apt:
-    pkg: '{{ interfaces_pkgs }}'
+    pkg: >-
+      {{ interfaces_pkgs +
+         ([] if interfaces_use_systemd_resolved | bool else ['resolvconf']) }}
     state: '{{ interfaces_pkg_state }}'
     update_cache: yes
     cache_valid_time: 3600
@@ -21,6 +46,35 @@
     owner: root
     group: root
     mode: "0755"
+  tags:
+    - package
+    - configuration
+
+- name: Debian | Install ifupdown DNS hooks for systemd-resolved
+  become: true
+  copy:
+    src: resolved-dns
+    dest: "/etc/network/{{ item }}/resolved-dns"
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - if-up.d
+    - if-down.d
+  when: interfaces_use_systemd_resolved | bool
+  tags:
+    - package
+    - configuration
+
+- name: Debian | Remove ifupdown DNS hooks for systemd-resolved where unused
+  become: true
+  file:
+    path: "/etc/network/{{ item }}/resolved-dns"
+    state: absent
+  loop:
+    - if-up.d
+    - if-down.d
+  when: not (interfaces_use_systemd_resolved | bool)
   tags:
     - package
     - configuration
