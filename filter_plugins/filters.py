@@ -27,6 +27,72 @@ def _netmask(netmask):
     return str(ipaddress.IPv4Network("0.0.0.0/%s" % netmask).netmask)
 
 
+def extra_addresses_errors(interface):
+    """Return a list of problems with an interface's extra_addresses.
+
+    Extra addresses are only supported on a static interface with a primary
+    IPv4 address and netmask, and not on a subinterface (e.g. eth0:1).
+
+    :param interface: An item in interfaces_{ether,bridge,bond}_interfaces.
+    :returns: A list of error strings, empty if extra_addresses is valid.
+    """
+    device = interface.get("device")
+    extras = interface.get("extra_addresses")
+    if extras is None:
+        if "extra_addresses" in interface:
+            return ["%s: extra_addresses must be a list" % device]
+        return []
+    if not extras:
+        return []
+    if not isinstance(extras, list):
+        return ["%s: extra_addresses must be a list" % device]
+
+    errors = []
+    if interface.get("bootproto") != "static":
+        errors.append("%s: extra_addresses requires bootproto: static" % device)
+    if not interface.get("address") or not interface.get("netmask"):
+        errors.append("%s: extra_addresses requires address and netmask"
+                      % device)
+    elif interface["address"] == "0.0.0.0":
+        errors.append("%s: extra_addresses cannot be used with address "
+                      "0.0.0.0" % device)
+    if ":" in str(device):
+        errors.append("%s: extra_addresses is not supported on "
+                      "subinterfaces" % device)
+
+    seen = {interface.get("address")}
+    for extra in extras:
+        if (not isinstance(extra, dict) or "address" not in extra or
+                "netmask" not in extra):
+            errors.append("%s: each extra_addresses entry needs address and "
+                          "netmask: %s" % (device, extra))
+            continue
+        try:
+            if not isinstance(extra["address"], str):
+                raise ValueError("address must be a string")
+            iface = ipaddress.IPv4Interface(
+                "%s/%s" % (extra["address"], _netmask(extra["netmask"])))
+        except ValueError:
+            errors.append("%s: invalid IPv4 address or netmask in "
+                          "extra_addresses: %s/%s"
+                          % (device, extra["address"], extra["netmask"]))
+            continue
+        # The templates render addresses with ipaddr('host/prefix'), which
+        # gives False for a network or broadcast address below /31.
+        if (iface.network.prefixlen < 31 and
+                iface.ip in (iface.network.network_address,
+                             iface.network.broadcast_address)):
+            errors.append("%s: extra_addresses entry is a network or "
+                          "broadcast address: %s/%s"
+                          % (device, extra["address"], extra["netmask"]))
+            continue
+        if extra["address"] in seen:
+            errors.append("%s: duplicate address in extra_addresses: %s"
+                          % (device, extra["address"]))
+        seen.add(extra["address"])
+    return errors
+
+
 def _device(interface):
     """Return the device associated with an interface."""
     return interface["device"]
@@ -280,4 +346,5 @@ class FilterModule(object):
             'ether_check': ether_check,
             'bridge_check': bridge_check,
             'bond_check': bond_check,
+            'extra_addresses_errors': extra_addresses_errors,
         }
