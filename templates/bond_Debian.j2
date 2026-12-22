@@ -20,6 +20,9 @@ netmask {{ item.netmask }}
 {% if item.gateway is defined %}
 gateway {{ item.gateway }}
 {% endif %}
+{% for address in item.extra_addresses | default([]) %}
+up ip addr add {{ (address["address"] ~'/'~ address["netmask"]) | ansible.utils.ipaddr('host/prefix') }} dev {{ item.device }}
+{% endfor %}
 {% if item.dnsnameservers is defined %}
 dns-nameservers {{ item.dnsnameservers }}
 {% endif %}
@@ -112,10 +115,9 @@ up ip rule add {{ rule_str }}
 down ip rule del {{ rule_str }}
 {% endfor %}
 {% endif %}
-
-{% if item.extra_addresses is defined %}
-{% for address in item.extra_addresses %}
-up ip addr add {{ (address["address"] ~'/'~ address["netmask"]) | ansible.utils.ipaddr('host/prefix') }} dev {{ item.device }}
+{% if item.bootproto == 'static' %}
+{#   Remove extra addresses after the routes and rules that may use them. #}
+{%   for address in item.extra_addresses | default([]) %}
 down ip addr del {{ (address["address"] ~'/'~ address["netmask"]) | ansible.utils.ipaddr('host/prefix') }} dev {{ item.device }}
-{% endfor %}
+{%   endfor %}
 {% endif %}
