@@ -1,0 +1,54 @@
+#!/bin/sh
+#
+# Installed by the interfaces Ansible role on hosts that use systemd-resolved,
+# where the resolvconf package cannot be installed because it conflicts with
+# systemd-resolved. Passes an interface's dns-nameservers, dns-search and
+# dns-domain options to systemd-resolved.
+#
+# ifupdown2 has no hook of its own for this. Classic ifupdown has one,
+# if-up.d/resolved, but in Debian 12 (ifupdown 0.8.41) it sets the literal
+# search domain "DOMAINS" and no servers. This hook is named to run after it
+# under run-parts and always sets both servers and domains, so its settings
+# replace that hook's.
+
+command -v resolvectl >/dev/null 2>&1 || exit 0
+
+# Run resolvectl now, or, if that fails because the system bus or
+# systemd-resolved is not up yet (networking.service can run before them at
+# boot), from a transient unit that systemd starts once they are.
+apply() {
+  resolvectl "$@" 2>/dev/null && return 0
+  command -v systemd-run >/dev/null 2>&1 || return 0
+  systemd-run --no-block --quiet --collect \
+    --property=After=dbus.socket --property=After=systemd-resolved.service \
+    --description="Apply ifupdown DNS settings for $IFACE" \
+    resolvectl "$@" >/dev/null 2>&1 || :
+}
+
+case "$MODE" in
+  start)
+    # Leave links whose stanza sets no DNS options alone, so that a stanza
+    # without them does not clear the servers another stanza set for the link.
+    [ -n "$IF_DNS_NAMESERVERS$IF_DNS_SEARCH$IF_DNS_DOMAIN" ] || exit 0
+    if [ -n "$IF_DNS_NAMESERVERS" ]; then
+      # shellcheck disable=SC2086
+      apply dns "$IFACE" $IF_DNS_NAMESERVERS
+    else
+      apply dns "$IFACE" ""
+    fi
+    if [ -n "$IF_DNS_DOMAIN$IF_DNS_SEARCH" ]; then
+      # shellcheck disable=SC2086
+      apply domain "$IFACE" $IF_DNS_DOMAIN $IF_DNS_SEARCH
+    else
+      apply domain "$IFACE" ""
+    fi
+    ;;
+  stop)
+    # The link is going down: drop whatever was set for it, including settings
+    # from a stanza that no longer has DNS options. Skip this when
+    # systemd-resolved is not running, e.g. at shutdown, rather than start it.
+    systemctl --quiet is-active systemd-resolved 2>/dev/null || exit 0
+    resolvectl revert "$IFACE" 2>/dev/null || :
+    ;;
+esac
+exit 0

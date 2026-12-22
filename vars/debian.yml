@@ -5,7 +5,9 @@ interfaces_pkgs:
   - "{{ interfaces_ifupdown_package }}"
   - iproute2
   - python{% if ansible_facts.python.version.major >= 3 %}3{% endif %}-selinux
-  - resolvconf
 
 interfaces_net_path: /etc/network/interfaces.d
 interfaces_nm_config_path: /etc/NetworkManager/conf.d
+
+interfaces_use_systemd_resolved: >-
+  {{ interfaces_systemd_resolved_status.stdout | default('no') == 'yes' }}
