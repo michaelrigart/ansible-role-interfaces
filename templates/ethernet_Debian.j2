@@ -57,12 +57,39 @@ wpa-conf {{ item.wpaconf }}
 {%       if 'table' in i %}
 {%         set route = route ~ ' table ' ~ i.table %}
 {%       endif %}
-{%       for option in i.options | default([]) %}
+{#       A plain set inside a for loop does not outlive the loop in Jinja, so  #}
+{#       collect the options in a namespace. A mapping option {key: value}    #}
+{#       becomes "key value" (just "key" when the value is true or empty, and  #}
+{#       nothing when it is false). A route type such as local goes before the #}
+{#       prefix, as ip route expects. onlink needs a nexthop device.           #}
+{%       set ns = namespace(type='', opts='', onlink=false, dev=false) %}
+{%       set opts = i.options | default([], true) %}
+{%       set opts = [opts] if opts is string or opts is mapping else opts %}
+{%       for option in opts %}
 {%         if option is mapping %}
-{%           set option = (option | dict2items | first).key %}
+{%           set opt = option | dict2items | first %}
+{%           if opt.key == 'type' %}
+{%             set ns.type = opt.value %}
+{%           elif opt.value is sameas true or opt.value is none %}
+{%             set ns.opts = ns.opts ~ ' ' ~ opt.key %}
+{%             set ns.onlink = ns.onlink or opt.key == 'onlink' %}
+{%           elif opt.value is not sameas false %}
+{%             set ns.opts = ns.opts ~ ' ' ~ opt.key ~ ' ' ~ opt.value %}
+{%             set ns.dev = ns.dev or opt.key == 'dev' %}
+{%           endif %}
+{%         else %}
+{%           set ns.opts = ns.opts ~ ' ' ~ option %}
+{%           set ns.onlink = ns.onlink or option is search('(^|\s)onlink(\s|$)') %}
+{%           set ns.dev = ns.dev or option is search('(^|\s)dev\s') %}
 {%         endif %}
-{%         set route = route ~ ' ' ~ option %}
 {%       endfor %}
+{%       if 'gateway' in i and ns.onlink and not ns.dev %}
+{%         set route = route ~ ' dev ' ~ item.device %}
+{%       endif %}
+{%       if ns.type in ['blackhole', 'unreachable', 'prohibit', 'throw'] and 'gateway' not in i %}
+{%         set route = route | replace(' dev ' ~ item.device, '', 1) %}
+{%       endif %}
+{%       set route = (ns.type ~ ' ' if ns.type else '') ~ route ~ ns.opts %}
 {%     else %}
 {%       set route = i %}
 {%     endif %}
@@ -126,12 +153,34 @@ gateway {{ item.ip6.gateway }}
 {% if 'table' in i %}
 {% set route = route ~ ' table ' ~ i.table %}
 {% endif %}
-{% for option in i.options | default([]) %}
+{% set ns = namespace(type='', opts='', onlink=false, dev=false) %}
+{% set opts = i.options | default([], true) %}
+{% set opts = [opts] if opts is string or opts is mapping else opts %}
+{% for option in opts %}
 {%   if option is mapping %}
-{%     set option = (option | dict2items | first).key %}
+{%     set opt = option | dict2items | first %}
+{%     if opt.key == 'type' %}
+{%       set ns.type = opt.value %}
+{%     elif opt.value is sameas true or opt.value is none %}
+{%       set ns.opts = ns.opts ~ ' ' ~ opt.key %}
+{%       set ns.onlink = ns.onlink or opt.key == 'onlink' %}
+{%     elif opt.value is not sameas false %}
+{%       set ns.opts = ns.opts ~ ' ' ~ opt.key ~ ' ' ~ opt.value %}
+{%       set ns.dev = ns.dev or opt.key == 'dev' %}
+{%     endif %}
+{%   else %}
+{%     set ns.opts = ns.opts ~ ' ' ~ option %}
+{%     set ns.onlink = ns.onlink or option is search('(^|\s)onlink(\s|$)') %}
+{%     set ns.dev = ns.dev or option is search('(^|\s)dev\s') %}
 {%   endif %}
-{%   set route = route ~ ' ' ~ option %}
 {% endfor %}
+{% if 'gateway' in i and ns.onlink and not ns.dev %}
+{%   set route = route ~ ' dev ' ~ item.device %}
+{% endif %}
+{% if ns.type in ['blackhole', 'unreachable', 'prohibit', 'throw'] and 'gateway' not in i %}
+{%   set route = route | replace(' dev ' ~ item.device, '', 1) %}
+{% endif %}
+{% set route = (ns.type ~ ' ' if ns.type else '') ~ route ~ ns.opts %}
 up ip -6 route add {{ route }}
 down ip -6 route del {{ route }}
 {% endfor %}
