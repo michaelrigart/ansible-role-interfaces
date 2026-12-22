@@ -12,6 +12,18 @@
       paths:
         - "{{ role_path }}/vars"
 
+- name: Validate extra_addresses
+  assert:
+    that: item | extra_addresses_errors | length == 0
+    fail_msg: "{{ item | extra_addresses_errors | join('; ') }}"
+    quiet: true
+  loop: >-
+    {{ (interfaces_ether_interfaces + interfaces_bridge_interfaces +
+        interfaces_bond_interfaces) | selectattr('extra_addresses', 'defined') | list }}
+  loop_control:
+    label: "{{ item.device }}"
+  tags: always
+
 - include_tasks: "{{ ansible_facts.os_family | lower }}.yml"
 
 - import_tasks: 'networkmanager_configs.yml'

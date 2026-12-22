@@ -221,7 +221,12 @@ configures an IP route on the interface for the `myroutetable` routing table.
                 gateway: fd49:f9f5:ccb4:2acd::ac18:1001
 ```
 
-8) Configure a bridge with multiple IPv4 addresses. Ethernet and bond devices can use extra_addresses too.
+8) Configure a bridge with multiple IPv4 addresses. Ethernet and bond devices can use `extra_addresses` too.
+Each entry needs both `address` and `netmask`. Only IPv4 addresses are supported.
+`extra_addresses` requires `bootproto: static` with a primary `address` and
+`netmask`, and cannot be used with `address: 0.0.0.0` or on subinterfaces such
+as `eth0:1`. The role fails before changing anything if an entry is invalid or
+repeats another address of the interface.
 
 ```yaml
 - hosts: myhost

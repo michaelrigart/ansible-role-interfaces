@@ -10,19 +10,15 @@ HWADDR={{ item.hwaddr }}
 BOOTPROTO=none
 {% if item.address is defined %}
 IPADDR={{ item.address }}
-{%   if item.extra_addresses is defined %}
-{%   for address in item.extra_addresses %}
-IPADDR{{ loop.index }}={{ address["address"] }}
-{%   endfor %}
-{%   endif %}
 {% endif %}
 {% if item.netmask is defined %}
 NETMASK={{ item.netmask }}
-{%   if item.extra_addresses is defined %}
-{%   for address in item.extra_addresses %}
-NETMASK{{ loop.index }}={{ address["netmask"] }}
+{% endif %}
+{% if item.address is defined and item.netmask is defined %}
+{%   for address in item.extra_addresses | default([]) %}
+IPADDR{{ loop.index }}={{ address["address"] }}
+NETMASK{{ loop.index }}={{ (address["address"] ~'/'~ address["netmask"]) | ansible.utils.ipaddr('netmask') }}
 {%   endfor %}
-{%   endif %}
 {% endif %}
 {% if item.gateway is defined %}
 GATEWAY={{ item.gateway }}
