@@ -112,3 +112,10 @@ up ip rule add {{ rule_str }}
 down ip rule del {{ rule_str }}
 {% endfor %}
 {% endif %}
+
+{% if item.extra_addresses is defined %}
+{% for address in item.extra_addresses %}
+up ip addr add {{ (address["address"] ~'/'~ address["netmask"]) | ansible.utils.ipaddr('host/prefix') }} dev {{ item.device }}
+down ip addr del {{ (address["address"] ~'/'~ address["netmask"]) | ansible.utils.ipaddr('host/prefix') }} dev {{ item.device }}
+{% endfor %}
+{% endif %}
