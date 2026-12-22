@@ -304,7 +304,7 @@ may need to have a control interface that you do *not* modify using this
 method so that Ansible has a stable connection to configure the target
 systems.
 
-9) CentOS 8 cloud image workaround
+10) CentOS 8 cloud image workaround
 
 CentOS 8 cloud images ship with ifcfg files for ens3 and eth0. ifcfg-ens3 seems
 to be a relic from the image build process, and causes the network service to
@@ -327,7 +327,7 @@ Or to avoid performing this workaround:
 interfaces_workaround_centos_remove: []
 ```
 
-10) Allowed addresses
+11) Allowed addresses
 
 Sometimes it may be useful to not immediately assign an IP address to an
 interface, but to allow another process to assign one. An example use case is a
@@ -347,7 +347,7 @@ bridge interface configuration.
             - 10.0.0.2
 ```
 
-11) Custom options for static routes
+12) Custom options for static routes
 
 Adding custom options to static routes is possible via the `options` attribute,
 which should be a list.
@@ -369,7 +369,7 @@ which should be a list.
                - metric 400
 ```
 
-12) Configure an IPoIB / Infiniband interface
+13) Configure an IPoIB / Infiniband interface
 
 Configuring an Infiniband interface is possible using `type: infiniband` when defining the interface. `type: ipoib` is still accepted as an alias.
 
@@ -392,7 +392,7 @@ Configuring an Infiniband interface is possible using `type: infiniband` when de
           type: infiniband
 ```
 
-13) Configure ethtool options (RedHat-family only)
+14) Configure ethtool options (RedHat-family only)
 
 Setting ethtool options on an interface is possible using the `ethtool_opts`
 attribute, which should be a string. For example, this can be used to set RX/TX
@@ -415,7 +415,7 @@ To apply ethtool options to bond slaves or bridge ports, set the attribute on
 the bond or bridge itself. Setting different options per underlying interface
 is not supported at this time.
 
-14) Configure firewalld zones (RedHat-family only)
+15) Configure firewalld zones (RedHat-family only)
 
   Adding interface to firewalld zone is possible using the `zone` attribute.
   This is only supported on distributions of the RedHat family.
@@ -433,13 +433,13 @@ is not supported at this time.
            zone: trusted
  ```
 
-15) Pause to wait for interfaces to become active
+16) Pause to wait for interfaces to become active
 
 On some OS distributions (including Ubuntu), it may be necessary to wait after
 bouncing network interfaces before they are active. This can be done by setting
 ``interfaces_pause_time`` to a number of seconds to delay.
 
-16) Configure HW(MAC) address for interface
+17) Configure HW(MAC) address for interface
 
   Configuring interface HW adrress is possible using the `hwaddr` attribute.
   This alone may not be sufficient to change MAC from default one, however
@@ -458,7 +458,7 @@ bouncing network interfaces before they are active. This can be done by setting
            hwaddr: 00:11:22:33:44:55
 ```
 
-17) Configure HW(MAC) address for bonded/bridged interface
+18) Configure HW(MAC) address for bonded/bridged interface
 
   Configuring interface HW adrress is possible using the `hwaddr` attribute.
 
@@ -479,7 +479,7 @@ bouncing network interfaces before they are active. This can be done by setting
           ports: [eth1, eth2]
 ```
 
-18) Routes and rules can be a mix of strings and hashes (a.k.a. dict, mapping, associative array, etc.) allowing
+19) Routes and rules can be a mix of strings and hashes (a.k.a. dict, mapping, associative array, etc.) allowing
     the role to handle rules and routes outside the expected formats. These can also be applied to loopback devices in
     distributions using Network Manager's new `nmconnect` configuration files (e.g. RHEL8 & RHEL9).
 
@@ -522,7 +522,7 @@ interfaces_ether_interfaces:
             - type: local
 ```
 
-19) Some network configurations may require changing how Network Manager behaves and this can be done using the `interfaces_networkmanager_configs` variable to define the `.ini` style files that are expected in `/etc/NetworkManager/conf.d`. This variable does no validation or checking and will create the files as specified.
+20) Some network configurations may require changing how Network Manager behaves and this can be done using the `interfaces_networkmanager_configs` variable to define the `.ini` style files that are expected in `/etc/NetworkManager/conf.d`. This variable does no validation or checking and will create the files as specified.
 
 ```yaml
 interfaces_networkmanager_configs:
