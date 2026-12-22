@@ -8,6 +8,23 @@
   tags: package
   become: true
 
+# ifupdown2 takes its lock in /run/network/.lock before it creates
+# /run/network itself; only its networking service (normally started at boot)
+# creates the directory first. If it is missing, e.g. on a host that booted
+# without classic ifupdown, every ifup and ifdown fails with "Another instance
+# of this program is already running".
+- name: Debian | Ensure /run/network exists
+  become: true
+  file:
+    path: /run/network
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  tags:
+    - package
+    - configuration
+
 - name: Debian | install VLAN packages
   become: true
   apt:
