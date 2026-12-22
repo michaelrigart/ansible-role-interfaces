@@ -58,11 +58,16 @@ bond-xmit-hash-policy {{ item.bond_xmit_hash_policy }}
 {% if item.bond_primary is defined %}
 bond-primary {{ item.bond_primary }}
 {% endif %}
-{% if item.bond_slaves is defined and item.bond_mode | default == 'active-backup' %}
-bond-slaves none
-{% endif %}
-{% if item.bond_slaves is defined and item.bond_mode | default == '802.3ad' %}
+{% if item.bond_slaves is defined %}
+{%   if ansible_facts.distribution_major_version | int >= 11 %}
+{#     Slaves have no bond-master line on Debian 11 and later (see
+       bond_slave_Debian.j2), so the bond must list them for every mode. #}
 bond-slaves {{ item.bond_slaves|join(' ') }}
+{%   elif item.bond_mode | default == 'active-backup' %}
+bond-slaves none
+{%   elif item.bond_mode | default == '802.3ad' %}
+bond-slaves {{ item.bond_slaves|join(' ') }}
+{%   endif %}
 {% endif %}
 
 {% if item.route is defined %}
