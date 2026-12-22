@@ -1,5 +1,6 @@
 # Copyright (c) 2017 StackHPC Ltd.
 
+import ipaddress
 import re
 
 # NOTE: jinja2 3.1.0 dropped contextfilter in favour of pass_context.
@@ -18,6 +19,12 @@ def _fail(reason):
 
 def _pass():
     return {"diff": False}
+
+
+def _netmask(netmask):
+    """Return an IPv4 netmask, given as dotted quad or prefix length, as a
+    dotted quad, the form used by Ansible facts."""
+    return str(ipaddress.IPv4Network("0.0.0.0/%s" % netmask).netmask)
 
 
 def _device(interface):
@@ -73,20 +80,25 @@ def _interface_check(context, interface, interface_type=None):
         secondaries = fact.get("ipv4_secondaries", None)
 
         if interface.get("extra_addresses"):
-            for interface_address in interface["extra_addresses"]:
-                address_found = False
-                if interface_address["address"] != fact_address:
-                    if secondaries:
-                        for address_dict in secondaries:
-                            if address_dict["address"] == interface_address["address"]:
-                                address_found = True
-                                break
-                    else:
-                        return _fail("Interface %s is missing IPv4 address %s" % (device, interface_address["address"]))
-                else:
-                    address_found = True
-                if not address_found:
-                    return _fail("Interface %s is missing IPv4 address %s" % (device, interface_address["address"]))
+            # The kernel may list any of the addresses as the primary one, so
+            # look for each extra address among all addresses on the device.
+            present = {}
+            for address_dict in [fact.get("ipv4", {})] + (secondaries or []):
+                if address_dict.get("address"):
+                    present[address_dict["address"]] = address_dict.get("netmask")
+            for extra in interface["extra_addresses"]:
+                if extra["address"] not in present:
+                    return _fail("Interface %s is missing IPv4 address %s" %
+                                 (device, extra["address"]))
+                try:
+                    netmask = _netmask(extra["netmask"])
+                except (KeyError, ValueError):
+                    return _fail("Interface %s has a missing or invalid "
+                                 "netmask for IPv4 address %s" %
+                                 (device, extra["address"]))
+                if present[extra["address"]] != netmask:
+                    return _fail("Interface %s has incorrect IPv4 netmask for "
+                                 "address %s" % (device, extra["address"]))
 
         if interface["address"] != "0.0.0.0":
             # IP address
